@@ -12,6 +12,8 @@ set -uo pipefail
 HOME_DIR="${BC_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 SCRIPTS="${HERMES_SCRIPTS:-$HOME/.hermes/scripts}"
 DELIVER="inbox"
+MODEL=""
+ONLY=""
 MODE="plan"
 
 while [[ $# -gt 0 ]]; do
@@ -19,6 +21,8 @@ while [[ $# -gt 0 ]]; do
     --apply) MODE="apply" ;;
     --remove) MODE="remove" ;;
     --deliver) DELIVER="$2"; shift ;;
+    --only) ONLY="$2"; shift ;;              # comma list: daily,weekly,monthly — staged cutover
+    --model) MODEL="$2"; shift ;;            # pin a cheap model for the refresh job
     *) echo "bc-schedule: unknown flag $1" >&2; exit 2 ;;
   esac
   shift
@@ -35,10 +39,17 @@ run() {
   fi
 }
 
-jobs() { python3 - "$HOME_DIR" <<'PY'
+jobs() { python3 - "$HOME_DIR" "${ONLY:-}" <<'PY'
 import json, os, sys
-cfg = json.load(open(os.path.join(sys.argv[1], "config", "cadence.json"), encoding="utf-8"))
+home, only = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else "")
+sys.path.insert(0, os.path.join(home, "bin"))
+from importlib.machinery import SourceFileLoader
+cc = SourceFileLoader("bc_collect", os.path.join(home, "bin", "bc-collect.py")).load_module()
+cfg = cc.load_cadence(os.path.join(home, "config", "cadence.json"))
+wanted = {x.strip() for x in only.split(",") if x.strip()}
 for name, b in cfg["briefs"].items():
+    if wanted and name not in wanted:
+        continue
     print("%s\t%s\t%s\t%d" % (name, b["schedule"], b["window_hours"], b["word_ceiling"]))
 PY
 }
@@ -72,8 +83,13 @@ done < <(jobs)
 # Mail and calendar come from hosted connectors, which only an agent turn can call. The refresh
 # job moves raw payloads into the cache; bin/bc-connector-cache.py validates and normalises them.
 REFRESH_PROMPT="Refresh the briefcrew mail and calendar cache. Follow $HOME_DIR/skills/refresh-connectors/SKILL.md exactly: check \`python3 $HOME_DIR/bin/bc-connector-cache.py status\` first, call the connectors only for the sources that are STALE or NEVER, pass each raw JSON result to \`bc-connector-cache.py write --source <mail|calendar> --from <file>\` unmodified, then re-run status and report one line per source with its age and record count. If a source is already fresh, do not call its connector at all."
-run hermes cron create "0 */3 * * *" "$REFRESH_PROMPT" \
-    --name "briefcrew-refresh" --workdir "$HOME_DIR" --deliver local
+if [[ -n "$MODEL" ]]; then
+  run hermes cron create "0 */3 * * *" "$REFRESH_PROMPT" \
+      --name "briefcrew-refresh" --workdir "$HOME_DIR" --deliver local --model "$MODEL"
+else
+  run hermes cron create "0 */3 * * *" "$REFRESH_PROMPT" \
+      --name "briefcrew-refresh" --workdir "$HOME_DIR" --deliver local
+fi
 
 # zero-token supervision: --no-agent means no model runs unless a line is printed
 if [[ "$MODE" == "apply" ]]; then cat > "$SCRIPTS/briefcrew-watch.sh" <<EOF

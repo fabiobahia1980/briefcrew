@@ -21,7 +21,13 @@ bash bin/bc-schedule.sh                     # plan only
 bash bin/bc-schedule.sh --apply             # install daily/weekly/monthly + watcher
 bash bin/bc-schedule.sh --apply --deliver "inbox,whatsapp:<chat_id>"
 bash bin/bc-schedule.sh --remove
+bash bin/bc-schedule.sh --apply --only weekly --model <cheap-model>   # staged cutover
 ```
+
+`--only` installs a subset of the briefs (the refresh and watch jobs always come with them), which
+is what a migration needs: run one brief beside the system it replaces before retiring anything.
+`--model` pins a cheap model on the refresh job, which is the only part of the pipeline that spends
+tokens on a timer.
 
 It registers five jobs: `briefcrew-{daily,weekly,monthly}` (the briefs), `briefcrew-refresh`
 (every 3h, an agent turn that refreshes the mail/calendar cache) and `briefcrew-watch`
