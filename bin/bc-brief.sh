@@ -11,7 +11,10 @@ set -uo pipefail
 
 BRIEF="${1:?usage: bc-brief.sh <daily|weekly|monthly> [--blocks-only] [--out FILE] [--home DIR]}"
 shift || true
-HOME_DIR="${BC_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+# CODE_DIR is this checkout; HOME_DIR is the data home. They are the same directory by default,
+# but --home may point at a bare data dir, so the engine is always loaded from the code.
+CODE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+HOME_DIR="${BC_HOME:-$CODE_DIR}"
 MODE="prompt"; OUT=""; SOURCES=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -24,26 +27,19 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
-read -r HOURS CEILING TITLE < <(python3 - "$HOME_DIR" "$BRIEF" <<'PY'
-import json, os, sys
-home, brief = sys.argv[1], sys.argv[2]
-cfg = json.load(open(os.path.join(home, "config", "cadence.json"), encoding="utf-8"))
-b = cfg["briefs"].get(brief)
-if not b:
-    sys.exit("bc-brief: unknown brief %r (have: %s)" % (brief, ", ".join(cfg["briefs"])))
-print(b["window_hours"], b["word_ceiling"], b["title"].replace(" ", "_"))
-PY
-) || exit 2
+CADENCE="$(python3 "$CODE_DIR/bin/bc-collect.py" cadence --home "$HOME_DIR" --brief "$BRIEF" 2>&1)" || {
+  echo "bc-brief: $CADENCE" >&2; exit 2; }
+read -r HOURS CEILING TITLE < <(printf '%s' "$CADENCE" | python3 -c 'import json,sys; b=json.load(sys.stdin); print(b["window_hours"], b["word_ceiling"], b["title"].replace(" ","_"))')
 
-BLOCKS="$(bash "$HOME_DIR/bin/bc-collect.sh" "$HOURS" --home "$HOME_DIR" $SOURCES)"
+BLOCKS="$(bash "$CODE_DIR/bin/bc-collect.sh" "$HOURS" --home "$HOME_DIR" $SOURCES)"
 mkdir -p "$HOME_DIR/state" && : > "$HOME_DIR/state/last-$BRIEF.stamp" 2>/dev/null || true
 
 # A section that names a source with no block is the silent gap this distro exists to prevent:
 # the section simply would not render, and the reader would read that as "nothing there".
-STUBS="$(python3 - "$HOME_DIR" "$BRIEF" "$BLOCKS" <<'PY'
+STUBS="$(BC_CADENCE="$CADENCE" python3 - "$HOME_DIR" "$BRIEF" "$BLOCKS" <<'PY'
 import json, os, sys
 home, brief, blocks = sys.argv[1], sys.argv[2], sys.argv[3]
-cfg = json.load(open(os.path.join(home, "config", "cadence.json"), encoding="utf-8"))["briefs"][brief]
+cfg = json.loads(os.environ["BC_CADENCE"])
 have = {line.split("## ", 1)[1].split(" (window")[0] for line in blocks.splitlines() if line.startswith("## ")}
 out = []
 for sec in cfg["sections"]:
@@ -72,11 +68,10 @@ if [[ "$MODE" == "blocks" ]]; then
 fi
 
 emit() {
-python3 - "$HOME_DIR" "$BRIEF" "$HOURS" <<'PY'
+BC_CADENCE="$CADENCE" python3 - "$HOME_DIR" "$BRIEF" "$HOURS" <<'PY'
 import json, os, sys
 home, brief, hours = sys.argv[1], sys.argv[2], sys.argv[3]
-cfg = json.load(open(os.path.join(home, "config", "cadence.json"), encoding="utf-8"))
-b = cfg["briefs"][brief]
+b = json.loads(os.environ["BC_CADENCE"])
 
 def note(name, fallback):
     """A note is injected verbatim, minus comment lines: template guidance is for humans."""

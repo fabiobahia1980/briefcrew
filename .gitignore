@@ -2,6 +2,7 @@
 state/
 notes/*.md
 config/sources.json
+config/cadence.local.json
 
 # python
 __pycache__/

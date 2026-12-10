@@ -290,6 +290,36 @@ def load_raw(block, spec, home, timeout):
 LOADERS = {"jsonl": load_jsonl, "files": load_files, "rss": load_rss}
 
 
+
+def load_cadence(path):
+    """cadence.json is tracked; cadence.local.json is the operator's, gitignored.
+
+    The home is also the git checkout, so without this split every local tuning of a window or
+    a ceiling shows up as a diff and collides on the next pull.
+    """
+    cfg = json.load(open(path, encoding="utf-8"))
+    local = os.path.join(os.path.dirname(path), "cadence.local.json")
+    if os.path.exists(local):
+        try:
+            over = json.load(open(local, encoding="utf-8"))
+        except ValueError as exc:
+            sys.stderr.write("cadence.local.json is not valid JSON (%s) — ignoring it\n" % exc)
+            return cfg
+        defaults = {**cfg.get("defaults", {}), **over.get("defaults", {})}
+        briefs = dict(cfg.get("briefs", {}))
+        for name, patch in (over.get("briefs") or {}).items():
+            merged = dict(briefs.get(name, {}))
+            for key, value in patch.items():
+                if key == "sections" and isinstance(value, list):
+                    merged["sections"] = value          # a list replaces wholesale
+                elif isinstance(value, dict) and isinstance(merged.get(key), dict):
+                    merged[key] = {**merged[key], **value}
+                else:
+                    merged[key] = value
+            briefs[name] = merged
+        cfg = {"defaults": defaults, "briefs": briefs}
+    return cfg
+
 def rel(path, home):
     try:
         return os.path.relpath(path, home)
@@ -331,6 +361,23 @@ def run(home, sources_path, hours, only=None, defaults=None):
 
 
 def main(argv=None):
+    if argv and argv[0] == "cadence":
+        # One merged view of cadence.json + cadence.local.json, so no caller re-implements it.
+        argv = argv[1:]
+        a = argparse.ArgumentParser(description="print merged cadence")
+        a.add_argument("--home", default=os.environ.get("BC_HOME") or os.getcwd())
+        a.add_argument("--brief", default=None)
+        ns = a.parse_args(argv)
+        home_dir = os.path.abspath(os.path.expanduser(ns.home))
+        cfg = load_cadence(os.path.join(home_dir, "config", "cadence.json"))
+        if ns.brief:
+            if ns.brief not in cfg["briefs"]:
+                sys.stderr.write("unknown brief %r (have: %s)\n" % (ns.brief, ", ".join(cfg["briefs"])))
+                return 2
+            print(json.dumps(cfg["briefs"][ns.brief]))
+        else:
+            print(json.dumps(cfg))
+        return 0
     ap = argparse.ArgumentParser(description="collect brief blocks")
     ap.add_argument("--hours", type=int, default=24)
     ap.add_argument("--home", default=os.environ.get("BC_HOME") or os.getcwd())
@@ -344,8 +391,7 @@ def main(argv=None):
     cadence_path = os.path.join(home, "config", "cadence.json")
     defaults = {}
     try:
-        with open(cadence_path, "r", encoding="utf-8") as fh:
-            defaults = json.load(fh).get("defaults", {})
+        defaults = load_cadence(cadence_path).get("defaults", {})
     except OSError:
         pass
 
@@ -366,4 +412,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

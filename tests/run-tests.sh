@@ -113,6 +113,20 @@ check "a missing cache never reads as empty"      '! BC_HOME="$(mktemp -d)" $CC 
 unset BC_HOME
 rm -rf "$CACHE_HOME"
 
+echo "== local cadence overlay (the home is also the checkout)"
+TMPH="$(mktemp -d)"
+mkdir -p "$TMPH/config" "$TMPH/notes" "$TMPH/state"
+cp config/cadence.json "$TMPH/config/cadence.json"
+printf '%s' '{"briefs":{"daily":{"word_ceiling":111,"sections":[{"name":"Today","source":"calendar","max_lines":2,"rule":"time + title"}]}}}' > "$TMPH/config/cadence.local.json"
+printf '{"sources":[{"id":"calendar","label":"Calendar","type":"jsonl","path":"%s/c.jsonl"}]}' "$TMPH" > "$TMPH/sources.json"
+: > "$TMPH/c.jsonl"
+OVER="$(bash bin/bc-brief.sh daily --home "$TMPH" --sources "$TMPH/sources.json" 2>&1 || true)"
+check "the overlay overrides a ceiling"           'grep -q "under 111 words" <<<"$OVER"'
+check "an overlaid sections list replaces the default" 'grep -q "\*\*Today\*\*" <<<"$OVER" && ! grep -q "Needs a reply" <<<"$OVER"'
+check "the merged view is served to callers"      'python3 bin/bc-collect.py cadence --home "$TMPH" --brief daily | grep -q "\"word_ceiling\": 111"'
+check "a broken overlay does not break the brief" 'printf "{bad" > "$TMPH/config/cadence.local.json"; bash bin/bc-brief.sh daily --home "$TMPH" --sources "$TMPH/sources.json" >/dev/null 2>&1'
+rm -rf "$TMPH"
+
 echo "== cadence sanity"
 python3 - <<'PY' && ok "cadence windows/ceilings are ordered daily<weekly<monthly" || bad "cadence ordering"
 import json
