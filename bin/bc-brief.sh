@@ -38,6 +38,34 @@ PY
 BLOCKS="$(bash "$HOME_DIR/bin/bc-collect.sh" "$HOURS" --home "$HOME_DIR" $SOURCES)"
 mkdir -p "$HOME_DIR/state" && : > "$HOME_DIR/state/last-$BRIEF.stamp" 2>/dev/null || true
 
+# A section that names a source with no block is the silent gap this distro exists to prevent:
+# the section simply would not render, and the reader would read that as "nothing there".
+STUBS="$(python3 - "$HOME_DIR" "$BRIEF" "$BLOCKS" <<'PY'
+import json, os, sys
+home, brief, blocks = sys.argv[1], sys.argv[2], sys.argv[3]
+cfg = json.load(open(os.path.join(home, "config", "cadence.json"), encoding="utf-8"))["briefs"][brief]
+have = {line.split("## ", 1)[1].split(" (window")[0] for line in blocks.splitlines() if line.startswith("## ")}
+out = []
+for sec in cfg["sections"]:
+    src = sec.get("source")
+    if not src:
+        continue
+    label = None
+    try:
+        sources = json.load(open(os.path.join(home, "config", "sources.json"), encoding="utf-8"))["sources"]
+        label = next((s.get("label", s["id"]) for s in sources if s.get("id") == src), None)
+    except OSError:
+        pass
+    if label is None:
+        out.append('## %s (missing source)\nunavailable: section "%s" names source "%s", which is not in config/sources.json'
+                   % (src, sec["name"], src))
+    elif label not in have:
+        out.append('## %s (missing source)\nunavailable: source "%s" produced no block this run' % (label, src))
+print("\n\n".join(out))
+PY
+)"
+[[ -n "$STUBS" ]] && BLOCKS="$BLOCKS"$'\n\n'"$STUBS"
+
 if [[ "$MODE" == "blocks" ]]; then
   printf '%s\n' "$BLOCKS"
   exit 0

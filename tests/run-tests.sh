@@ -42,6 +42,13 @@ check "empty source prints quiet:"                'grep -A1 "## Quiet" <<<"$W24"
 check "a corrupt line does not kill the source"   'grep -A3 "## Broken" <<<"$W24" | grep -q "survivor"'
 check "collector exits 0 despite dead sources"    'collect 24 >/dev/null'
 
+echo "== adopting an existing collector (raw)"
+check "raw source passes output through"          'grep -A3 "## Raw ok" <<<"$W24" | grep -q "VOLUME: 12 messages"'
+check "raw source with no output is a gap"        'grep -A1 "## Raw empty" <<<"$W24" | grep -q "unavailable:"'
+check "raw source failure quotes the exit code"   'grep -A1 "## Raw fail" <<<"$W24" | grep -q "exited 4"'
+check "per-source timeout is honoured"           'grep -A1 "## Slow" <<<"$W24" | grep -q "timed out after 1s"'
+check "raw failure surfaces stderr"               'grep -A1 "## Raw fail" <<<"$W24" | grep -q "chrome gone"'
+
 echo "== caps and dedupe"
 check "cap=1 prints one record"                   '[[ $(grep -A9 "## Capped" <<<"$W24" | grep -c "^- ") -eq 1 ]]'
 check "cap overflow is disclosed"                 'grep -A3 "## Capped" <<<"$W24" | grep -q "(+1 more in window, capped)"'
@@ -64,6 +71,18 @@ BM="$(bash bin/bc-brief.sh monthly --home "$ROOT" --sources "$SRC" 2>/dev/null |
 check "weekly uses the 168h window"               'grep -q "under 470 words" <<<"$B7" && grep -q "last 168 hours" <<<"$B7"'
 check "monthly uses the 720h window"              'grep -q "under 440 words" <<<"$BM" && grep -q "last 720 hours" <<<"$BM"'
 check "unknown brief is refused"                  '! bash bin/bc-brief.sh hourly --home "$ROOT" >/dev/null 2>&1'
+
+echo "== a section whose source is missing says so"
+TMPH="$(mktemp -d)"
+mkdir -p "$TMPH/config" "$TMPH/notes" "$TMPH/state"
+cp config/cadence.json "$TMPH/config/cadence.json"
+ln -s "$ROOT/bin" "$TMPH/bin"
+printf '{"sources":[{"id":"mail","label":"Mail","type":"jsonl","path":"%s/dummy.jsonl"}]}' "$TMPH" > "$TMPH/sources.json"
+: > "$TMPH/dummy.jsonl"
+STUB="$(bash bin/bc-brief.sh daily --home "$TMPH" --sources "$TMPH/sources.json" 2>/dev/null || true)"
+check "missing source id gets a stub block"      'grep -q "missing source" <<<"$STUB"'
+check "the stub names the section and the id"     'grep -q "names source \"calendar\"" <<<"$STUB"'
+rm -rf "$TMPH"
 
 echo "== cadence sanity"
 python3 - <<'PY' && ok "cadence windows/ceilings are ordered daily<weekly<monthly" || bad "cadence ordering"

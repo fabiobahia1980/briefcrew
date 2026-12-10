@@ -69,6 +69,7 @@ class Block:
         self.cap = int(src.get("cap", 12))
         self.records = []
         self.error = None
+        self.raw = None          # set by `raw` sources: an existing collector, adopted verbatim
         self.note = src.get("note")
         self.window_start = now() - timedelta(hours=hours)
         # A window is a horizon in both directions: an appointment in four hours belongs to
@@ -102,6 +103,8 @@ class Block:
         head = "## %s (window %dh)" % (self.label, self.hours)
         if self.error:
             return "%s\nunavailable: %s" % (head, self.error)
+        if self.raw is not None:
+            return "%s\n%s" % (head, self.raw.strip())
         if not self.records:
             return "%s\nquiet: no records in window" % head
         seen, rows = set(), []
@@ -127,7 +130,8 @@ class Block:
 
     def as_dict(self):
         return {"id": self.id, "label": self.label, "hours": self.hours,
-                "error": self.error, "count": len(self.records),
+                "error": self.error,
+                "count": len(self.records) if self.raw is None else len(self.raw.splitlines()),
                 "records": [{**r, "ts": r["ts"].isoformat()} for r in self.records]}
 
 
@@ -246,6 +250,40 @@ def load_rss(block, spec, home, timeout):
                   spec.get("kind", "note"))
 
 
+def load_raw(block, spec, home, timeout):
+    """Adopt a collector you already have, verbatim.
+
+    Migration path: an existing `## Heading`-printing script becomes a briefcrew source
+    without a rewrite. The contract still holds — no output and a non-zero exit are gaps,
+    and what the script prints is what the writer sees, unedited.
+    """
+    cmd = spec.get("cmd") or ""
+    if not cmd:
+        block.fail("raw source has no command")
+        return
+    env = dict(os.environ)
+    env.setdefault("BC_HOME", home)
+    try:
+        proc = subprocess.run(cmd, shell=True, cwd=home, env=env, timeout=timeout,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except subprocess.TimeoutExpired:
+        block.fail("command timed out after %ds" % timeout)
+        return
+    out = proc.stdout.decode("utf-8", "replace").strip()
+    err = proc.stderr.decode("utf-8", "replace").strip()
+    if proc.returncode != 0:
+        first = (err.splitlines() or ["no stderr"])[0]
+        block.fail("command exited %d: %s" % (proc.returncode, first))
+        return
+    if not out:
+        block.fail("command printed nothing (an adopted collector must say why it is empty)")
+        return
+    # A collector that prints its own `## Heading` keeps it; strip the duplicate level only.
+    if out.startswith("## "):
+        out = "\n".join(out.splitlines()[1:]).strip() or out
+    block.raw = out
+
+
 LOADERS = {"jsonl": load_jsonl, "files": load_files, "rss": load_rss}
 
 
@@ -269,15 +307,20 @@ def run(home, sources_path, hours, only=None, defaults=None):
         if spec.get("enabled") is False:
             continue
         spec.setdefault("cap", defaults.get("line_cap_per_source", 12))
+        # A source may need longer than the global default: a browser-backed collector wakes
+        # Chrome, which is a 60-120s first call. Per-source override keeps the default tight.
+        timeout = int(spec.get("timeout") or defaults.get("timeout_seconds", 30))
         block = Block(spec, hours)
         stype = spec.get("type", "jsonl")
         try:
-            if stype == "cmd":
+            if stype == "raw":
+                load_raw(block, spec, home, timeout)
+            elif stype == "cmd":
                 load_cmd(block, spec, home, timeout)
             elif stype in LOADERS:
                 LOADERS[stype](block, spec, home)
             else:
-                block.fail("unknown source type %r (jsonl, files, cmd, rss)" % stype)
+                block.fail("unknown source type %r (jsonl, cmd, raw, files, rss)" % stype)
         except Exception as exc:  # noqa: BLE001 - one bad source must not kill the run
             block.fail("%s: %s" % (type(exc).__name__, exc))
         blocks.append((block, body_chars))
