@@ -23,7 +23,9 @@ bash bin/bc-schedule.sh --apply --deliver "inbox,whatsapp:<chat_id>"
 bash bin/bc-schedule.sh --remove
 ```
 
-It writes four shims into `~/.hermes/scripts/` (`briefcrew-{daily,weekly,monthly,watch}.sh`) and
+It registers five jobs: `briefcrew-{daily,weekly,monthly}` (the briefs), `briefcrew-refresh`
+(every 3h, an agent turn that refreshes the mail/calendar cache) and `briefcrew-watch`
+(`--no-agent`). It writes four shims into `~/.hermes/scripts/` (`briefcrew-{daily,weekly,monthly,watch}.sh`) and
 registers four jobs. The shims contain no logic — cron passes no arguments, so a wrapper per
 window is the only way to vary the window per job. Re-run `--apply` after changing a schedule in
 `config/cadence.json`; delete the old job first if the name collides.
@@ -43,6 +45,7 @@ bash bin/bc-brief.sh daily                    # stdout: full prompt, paste into 
 | `state/last-<brief>.stamp` | fresh within 26h / 192h / 800h | the job is not firing, or is failing before the stamp write |
 | `bc-collect.sh 24` | one block per configured source | a block is missing → the source is not in `config/sources.json` |
 | a block | lines, `quiet:`, or `unavailable:` | anything else is a collector bug |
+| `bc-connector-cache.py status` | `ok` for mail and calendar | `STALE`/`NEVER` → the refresh job is paused, failing, or never created |
 
 Alerts are printed by scripts, not narrated by a model. That is what makes the supervision free:
 an hour with nothing wrong costs zero tokens.

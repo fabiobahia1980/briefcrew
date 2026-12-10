@@ -98,6 +98,31 @@ Both belong to today's brief, and a calendar source that only looked backwards w
 drop every appointment. Records outside `[start, end]` are dropped at collection time, so a 720h
 brief cannot see 30 days of a collector configured for 24h.
 
+## Window-aware sources
+
+Every `cmd` and `raw` source is run with the brief's window in `BC_HOURS`:
+
+```bash
+BC_HOURS=168 python3 bin/my-source.py --hours "$BC_HOURS"
+```
+
+Use it whenever the source can narrow its own query (an API with a since-date, a cache reader).
+A source that ignores it still works: the window is applied again at collection time.
+
+## Sources that need an agent turn
+
+Some providers are reachable only through Hermes's hosted connectors, which have no CLI. Those
+are not `cmd` sources at all — they are a two-part pair:
+
+| Part | Who runs | What it does |
+|---|---|---|
+| `bc-connector-cache.py write` | `briefcrew-refresh` cron (an agent turn) | validates a raw connector payload and writes `state/connectors/<source>.jsonl` |
+| `bc-connector-cache.py read` | the brief (zero tokens) | prints records in the window, or exits 1 with the reason |
+
+That split is the point: the model moves bytes, the script decides what a record says. A stale
+cache is a hard failure (`cache is 9.4h old (limit 14h)`), never a quiet block — otherwise the
+brief would report yesterday as today. Procedure: `skills/refresh-connectors/SKILL.md`.
+
 ## Rendering
 
 ```

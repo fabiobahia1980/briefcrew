@@ -1,0 +1,36 @@
+{
+  "successful": true,
+  "data": {
+    "summary_view": [
+      {
+        "calendar": "primary",
+        "event_id": "e1",
+        "title": "GEFC",
+        "start": "2026-12-11T18:00:00-03:00",
+        "end": "2026-12-11T19:00:00-03:00",
+        "is_all_day": false
+      },
+      {
+        "calendar": "primary",
+        "event_id": "e2",
+        "title": "Anivers\u00e1rio de Ricardo Chaves",
+        "start": "2026-12-11",
+        "end": "2026-12-12",
+        "is_all_day": true
+      },
+      {
+        "calendar": "Feriados",
+        "event_id": "e3",
+        "title": "Natal",
+        "start": "2026-12-25",
+        "is_all_day": true
+      },
+      {
+        "calendar": "primary",
+        "event_id": "e4",
+        "title": "",
+        "start": "2026-12-12"
+      }
+    ]
+  }
+}

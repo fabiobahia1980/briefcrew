@@ -49,6 +49,10 @@ other harness that can run a script and read a file.
 - **Three horizons, one source layer.** The daily brief, the weekly roll-up and the monthly
   scorecard read the same blocks at 24h / 168h / 720h. Fix a collector once and all three
   improve; a bug can no longer exist in only one of them.
+- **Mail and calendar without a fake API.** Hosted connectors are agent-only, so they run as a
+  cache pair: a small refresh job moves raw payloads, `bin/bc-connector-cache.py` validates and
+  normalises them, and the brief reads with zero tokens. A stale cache fails loudly instead of
+  reporting yesterday as today.
 - **Declarative sources.** `config/sources.json` names four types — `jsonl`, `cmd`, `files`,
   `rss` — so anything with a CLI (`gh`, `git`, `sqlite3 -json`, a connector, `curl | jq`) is a
   source without writing a parser.
@@ -106,14 +110,15 @@ silently — deadlines missed, uncommitted work, threads unanswered for weeks. R
 ## Documentation
 
 - [docs/architecture.md](docs/architecture.md) — the pipeline, the invariants, and why the
-  collector/editor split is the whole design.
+  collector/editor split, and the refresh leg that keeps it.
 - [docs/source-contract.md](docs/source-contract.md) — the record schema, the four source types,
   and the rules a `cmd` source must obey.
 - [docs/cadence.md](docs/cadence.md) — what each brief is for, section by section.
 - [docs/operation.md](docs/operation.md) — installing, re-timing, auditing, and what to do when a
   brief is late or wrong.
 - [AGENTS.md](AGENTS.md) — the steward contract and the routing index.
-- [skills/add-source](skills/add-source/SKILL.md) · [skills/audit-briefs](skills/audit-briefs/SKILL.md)
+- [skills/add-source](skills/add-source/SKILL.md) · [skills/audit-briefs](skills/audit-briefs/SKILL.md) ·
+  [skills/refresh-connectors](skills/refresh-connectors/SKILL.md)
   — standalone skills you can install anywhere.
 
 ## Design rules worth stealing

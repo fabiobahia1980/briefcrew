@@ -192,6 +192,8 @@ def load_cmd(block, spec, home, timeout):
         return
     env = dict(os.environ)
     env.setdefault("BC_HOME", home)
+    # A source may need to know the brief's window (a cache reader, a windowed API call).
+    env["BC_HOURS"] = str(block.hours)
     try:
         proc = subprocess.run(cmd, shell=True, cwd=home, env=env, timeout=timeout,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -263,6 +265,7 @@ def load_raw(block, spec, home, timeout):
         return
     env = dict(os.environ)
     env.setdefault("BC_HOME", home)
+    env["BC_HOURS"] = str(block.hours)
     try:
         proc = subprocess.run(cmd, shell=True, cwd=home, env=env, timeout=timeout,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)

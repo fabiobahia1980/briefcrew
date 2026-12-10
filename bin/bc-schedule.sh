@@ -69,6 +69,12 @@ EOF
       --deliver "$DELIVER"
 done < <(jobs)
 
+# Mail and calendar come from hosted connectors, which only an agent turn can call. The refresh
+# job moves raw payloads into the cache; bin/bc-connector-cache.py validates and normalises them.
+REFRESH_PROMPT="Refresh the briefcrew mail and calendar cache. Follow $HOME_DIR/skills/refresh-connectors/SKILL.md exactly: check \`python3 $HOME_DIR/bin/bc-connector-cache.py status\` first, call the connectors only for the sources that are STALE or NEVER, pass each raw JSON result to \`bc-connector-cache.py write --source <mail|calendar> --from <file>\` unmodified, then re-run status and report one line per source with its age and record count. If a source is already fresh, do not call its connector at all."
+run hermes cron create "0 */3 * * *" "$REFRESH_PROMPT" \
+    --name "briefcrew-refresh" --workdir "$HOME_DIR" --deliver local
+
 # zero-token supervision: --no-agent means no model runs unless a line is printed
 if [[ "$MODE" == "apply" ]]; then cat > "$SCRIPTS/briefcrew-watch.sh" <<EOF
 #!/usr/bin/env bash

@@ -5,17 +5,19 @@
       "id": "calendar",
       "label": "Calendar",
       "type": "cmd",
-      "cmd": "python3 bin/bc-example-source.py calendar",
-      "cap": 12,
-      "note": "Escape hatch: any command that prints JSON lines works, including a connector CLI or sqlite3 -json."
+      "cmd": "python3 bin/bc-connector-cache.py read --source calendar --hours \"${BC_HOURS:-24}\" --max-age-hours 14",
+      "cap": 10,
+      "timeout": 30,
+      "note": "Reads the validated calendar cache. The cache is refreshed by the briefcrew-refresh job (hosted connectors are agent-only), validated by bc-connector-cache.py write."
     },
     {
       "id": "mail",
       "label": "Mail",
-      "type": "jsonl",
-      "path": "state/mail.jsonl",
+      "type": "cmd",
+      "cmd": "python3 bin/bc-connector-cache.py read --source mail --hours \"${BC_HOURS:-24}\" --max-age-hours 14",
       "cap": 12,
-      "note": "A collector you already run appends one JSON record per message."
+      "timeout": 30,
+      "note": "Same contract for mail. A cache older than max-age-hours fails loudly instead of serving yesterday as today."
     },
     {
       "id": "messages",
@@ -29,8 +31,7 @@
       "label": "Projects",
       "type": "cmd",
       "cmd": "bash bin/bc-git-source.sh ~/Projects",
-      "cap": 10,
-      "note": "Commits per repo inside the window."
+      "cap": 10
     },
     {
       "id": "cases",

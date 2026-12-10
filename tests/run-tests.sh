@@ -6,6 +6,9 @@
 # Every test names the ages it depends on (2h/20h/40h/200h/800h) so a rotted fixture fails
 # loudly instead of quietly passing.
 set -uo pipefail
+# The suite must not inherit a caller's home: a stale BC_HOME silently points every
+# collector at a directory that no longer exists.
+unset BC_HOME BC_HOURS
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
 PASS=0; FAIL=0; FAILED=()
@@ -83,6 +86,32 @@ STUB="$(bash bin/bc-brief.sh daily --home "$TMPH" --sources "$TMPH/sources.json"
 check "missing source id gets a stub block"      'grep -q "missing source" <<<"$STUB"'
 check "the stub names the section and the id"     'grep -q "names source \"calendar\"" <<<"$STUB"'
 rm -rf "$TMPH"
+
+echo "== mail/calendar cache (hosted connectors are agent-only)"
+CACHE_HOME="$(mktemp -d)"
+mkdir -p "$CACHE_HOME/state"
+CC="python3 bin/bc-connector-cache.py"
+export BC_HOME="$CACHE_HOME"
+check "write normalises a gmail payload"          '$CC write --source mail --from tests/fixtures/connectors/mail-payload.json | grep -q "wrote 2 record"'
+check "a notification sender is dropped"          '$CC write --source mail --from tests/fixtures/connectors/mail-payload.json | grep -q "dropped 3"'
+check "read returns JSONL inside the window"      '$CC read --source mail --hours 24 | head -1 | python3 -c "import json,sys; r=json.load(sys.stdin); assert r[\"kind\"]==\"mail\" and \"Agensi\" in r[\"title\"]"'
+check "write normalises a calendar payload"       '$CC write --source calendar --from tests/fixtures/connectors/calendar-payload.json | grep -q "wrote 2 record"'
+check "a noise calendar is dropped"               '$CC write --source calendar --from tests/fixtures/connectors/calendar-payload.json | grep -q "dropped 2"'
+check "status reports both sources fresh"         '$CC status | grep -q "mail      ok"'
+check "an empty payload is refused"               '! echo "{}" | $CC write --source mail 2>/dev/null'
+check "a non-JSON payload is refused"             '! echo "not json" | $CC write --source mail 2>/dev/null'
+# age the cache past the limit: the reader must refuse instead of serving yesterday
+python3 - "$CACHE_HOME" <<'PY'
+import json, os, sys
+p = os.path.join(sys.argv[1], "state", "connectors", "mail.meta.json")
+m = json.load(open(p)); m["fetched_at"] = "2026-01-01T00:00:00+00:00"; json.dump(m, open(p, "w"))
+PY
+check "a stale cache is refused, not served"      '! $CC read --source mail --hours 24 --max-age-hours 14 2>/dev/null'
+check "the refusal names the age limit"           'out=$($CC read --source mail --hours 24 --max-age-hours 14 2>&1); grep -q "old (limit" <<<"$out"'
+check "status flags the stale source"             '! $CC status --max-age-hours 14 >/dev/null'
+check "a missing cache never reads as empty"      '! BC_HOME="$(mktemp -d)" $CC read --source calendar --hours 24 2>/dev/null'
+unset BC_HOME
+rm -rf "$CACHE_HOME"
 
 echo "== cadence sanity"
 python3 - <<'PY' && ok "cadence windows/ceilings are ordered daily<weekly<monthly" || bad "cadence ordering"

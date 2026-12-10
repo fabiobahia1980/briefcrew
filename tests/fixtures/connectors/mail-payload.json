@@ -1,0 +1,59 @@
+{
+  "successful": true,
+  "data": {
+    "messages": [
+      {
+        "messageId": "m1",
+        "threadId": "t1",
+        "messageTimestamp": "2026-12-10T21:58:29Z",
+        "sender": "Joeri Brons <joeri.brons@agensi.io>",
+        "subject": "Agensi x Fabio",
+        "preview": {
+          "body": "Hi, saw personal-productivity-factory..."
+        },
+        "labelIds": [
+          "UNREAD",
+          "IMPORTANT"
+        ]
+      },
+      {
+        "messageId": "m2",
+        "threadId": "t2",
+        "messageTimestamp": "2026-12-10T21:45:14Z",
+        "sender": "AliExpress <ae-item-radar43@newarrival.aliexpress.com>",
+        "subject": "Special Christmas coupon",
+        "preview": {
+          "body": "Make your holiday season better"
+        },
+        "labelIds": [
+          "UNREAD"
+        ]
+      },
+      {
+        "messageId": "m3",
+        "threadId": "t3",
+        "messageTimestamp": "2026-12-10T19:52:40Z",
+        "sender": "Google Calendar <calendar-notification@google.com>",
+        "subject": "Notification: Anivers\u00e1rio @ Fri",
+        "preview": {
+          "body": "You have an upcoming event"
+        },
+        "labelIds": [
+          "UNREAD"
+        ]
+      },
+      {
+        "messageId": "m4",
+        "messageTimestamp": "",
+        "sender": "noreply@example.org",
+        "subject": "No timestamp"
+      },
+      {
+        "messageId": "m5",
+        "messageTimestamp": "2026-12-10T14:00:00Z",
+        "sender": "x@y.z",
+        "subject": ""
+      }
+    ]
+  }
+}

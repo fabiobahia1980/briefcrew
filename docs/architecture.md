@@ -16,7 +16,13 @@ notes/*.md ───────────┘         │                     
                                              (--no-agent, silent unless broken)
 ```
 
-Four stages, each replaceable:
+Four stages, each replaceable, plus one leg that exists because the provider has no CLI:
+
+```
+hosted connector (agent turn, every 3h) → bc-connector-cache.py write → state/connectors/
+                                                                              │
+                                                                    read (zero tokens)
+```
 
 1. **Collect** (`bin/bc-collect.py`) — reads `config/sources.json`, applies the window, prints
    one `## <Label> (window Nh)` block per source. It has no opinion about importance.
@@ -60,6 +66,7 @@ optimism, and it costs no tokens to run on a schedule where nothing changed.
 | `bin/bc-collect.sh` | window wrapper for cron (cron passes no args) | contain logic |
 | `bin/bc-brief.sh` | blocks + notes + spec → prompt | edit a block |
 | `bin/bc-schedule.sh` | install/re-time jobs, write per-window wrappers | hold cadence data |
+| `bin/bc-connector-cache.py` | validate/normalise connector payloads, serve or refuse | call a provider |
 | `bin/bc-watch.sh` | health lines, silence when healthy | run a model |
 | `bin/bc-audit.sh` | tests + per-source window table | claim health it did not measure |
 | `tests/run-tests.sh` | the contract, as executable checks | touch the network |

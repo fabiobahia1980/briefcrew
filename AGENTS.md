@@ -45,6 +45,9 @@ Pipeline and invariants: `docs/architecture.md`. Record schema: `docs/source-con
 - **collectors** (`bin/*`, `cmd` sources) — zero-token scripts that print `## <Label>` blocks.
   They are the only thing that touches the reader's data.
 - **briefs** (the three cron jobs) — a model reading blocks against a spec, under a hard ceiling.
+- **refresh** (`briefcrew-refresh`, every 3h) — the only agent turn in the pipeline: it calls the
+  hosted connectors and hands the raw payloads to `bin/bc-connector-cache.py write`, which does the
+  validating. Never let it summarise, filter or rename: that is where invented records come from.
 - **watcher** (`bin/bc-watch.sh`, `--no-agent`) — prints a line only when a source is down or a
   brief has stopped landing. Silence is the healthy signal; no model runs on a quiet hour.
 
