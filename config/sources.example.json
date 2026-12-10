@@ -1,0 +1,51 @@
+{
+  "_comment": "Declarative sources. Copy to config/sources.json and edit. Every source is one block in every brief that names it in cadence.json. Nothing here writes anywhere.",
+  "sources": [
+    {
+      "id": "calendar",
+      "label": "Calendar",
+      "type": "cmd",
+      "cmd": "python3 bin/bc-example-source.py calendar",
+      "cap": 12,
+      "note": "Escape hatch: any command that prints JSON lines works, including a connector CLI or sqlite3 -json."
+    },
+    {
+      "id": "mail",
+      "label": "Mail",
+      "type": "jsonl",
+      "path": "state/mail.jsonl",
+      "cap": 12,
+      "note": "A collector you already run appends one JSON record per message."
+    },
+    {
+      "id": "messages",
+      "label": "Messages",
+      "type": "jsonl",
+      "path": "state/messages.jsonl",
+      "cap": 12
+    },
+    {
+      "id": "projects",
+      "label": "Projects",
+      "type": "cmd",
+      "cmd": "bash bin/bc-git-source.sh ~/Projects",
+      "cap": 10,
+      "note": "Commits per repo inside the window."
+    },
+    {
+      "id": "cases",
+      "label": "Cases",
+      "type": "jsonl",
+      "path": "state/cases.jsonl",
+      "cap": 8
+    },
+    {
+      "id": "tasks",
+      "label": "Tasks",
+      "type": "files",
+      "path": "state/tasks",
+      "glob": "*.md",
+      "cap": 8
+    }
+  ]
+}

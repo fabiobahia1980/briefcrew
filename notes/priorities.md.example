@@ -1,0 +1,11 @@
+# notes/priorities.md.example — the ranking input
+#
+# Copied to notes/priorities.md. bc-brief.sh injects it as "PRIORITIES": rank candidates
+# against these; never restate the file itself in the brief.
+#
+# Keep it short and current. A stale priority list is worse than none: it drags attention to
+# last quarter's work with the same confidence as this quarter's.
+#
+1. Ship the invoice fix (dated commitment, this week).
+2. Answer the two lawyers and the accountant — all three are waiting on you.
+3. Publish one post a week; nothing has gone out in three weeks.

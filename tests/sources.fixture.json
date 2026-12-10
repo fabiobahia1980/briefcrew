@@ -1,0 +1,66 @@
+{
+  "sources": [
+    {
+      "id": "mail",
+      "label": "Mail",
+      "type": "jsonl",
+      "path": "tests/fixtures/mail.jsonl",
+      "cap": 12
+    },
+    {
+      "id": "messages",
+      "label": "Messages",
+      "type": "jsonl",
+      "path": "tests/fixtures/messages.jsonl"
+    },
+    {
+      "id": "cases",
+      "label": "Cases",
+      "type": "jsonl",
+      "path": "tests/fixtures/cases.jsonl"
+    },
+    {
+      "id": "events",
+      "label": "Events",
+      "type": "jsonl",
+      "path": "tests/fixtures/events.jsonl"
+    },
+    {
+      "id": "quiet",
+      "label": "Quiet",
+      "type": "jsonl",
+      "path": "tests/fixtures/quiet.jsonl"
+    },
+    {
+      "id": "broken",
+      "label": "Broken",
+      "type": "jsonl",
+      "path": "tests/fixtures/broken.jsonl"
+    },
+    {
+      "id": "gone",
+      "label": "Gone",
+      "type": "jsonl",
+      "path": "tests/fixtures/does-not-exist.jsonl"
+    },
+    {
+      "id": "cmd_fail",
+      "label": "Cmd fail",
+      "type": "cmd",
+      "cmd": "exit 3"
+    },
+    {
+      "id": "cmd_junk",
+      "label": "Cmd junk",
+      "type": "cmd",
+      "cmd": "echo 'not json'"
+    },
+    {
+      "id": "capped",
+      "label": "Capped",
+      "type": "jsonl",
+      "path": "tests/fixtures/mail.jsonl",
+      "cap": 1
+    }
+  ]
+}

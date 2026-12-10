@@ -1,0 +1,13 @@
+# Runtime output and personal data — never committed.
+state/
+notes/*.md
+config/sources.json
+
+# python
+__pycache__/
+*.pyc
+.DS_Store
+
+# local experiments
+/tmp/
+*.local.*

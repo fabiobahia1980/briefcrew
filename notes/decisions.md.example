@@ -1,0 +1,11 @@
+# notes/decisions.md.example — settled decisions
+#
+# Copied to notes/decisions.md. bc-brief.sh injects it into every brief as
+# "STANDING DECISIONS", so an item listed here is NOT a candidate for a priority action.
+#
+# This is the loop-closer: the reason an AI brief keeps re-proposing something you already
+# answered is that nothing consults the answer. One line per decision, with who/what it covers.
+#
+- Not attending the conference mailing list (declined 3x) — ignore its invites.
+- The recruiter at Example Corp: already answered, do not surface again.
+- Vendor renewal: parked until the 15th; do not suggest chasing before then.

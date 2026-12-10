@@ -1,0 +1,58 @@
+{
+  "_comment": "Cadence is data, not prose. bc-collect/bc-brief read this; skills only explain it.",
+  "defaults": {
+    "line_cap_per_source": 12,
+    "body_chars": 160,
+    "timeout_seconds": 30
+  },
+  "briefs": {
+    "daily": {
+      "window_hours": 24,
+      "word_ceiling": 265,
+      "priority_max": 3,
+      "schedule": "0 7 * * *",
+      "title": "DAILY brief",
+      "sections": [
+        { "name": "Today",          "source": "calendar", "max_lines": 6,  "rule": "time + title, or 'nothing scheduled'" },
+        { "name": "Needs a reply",  "source": "mail",     "max_lines": 6,  "rule": "sender — subject, skip anything already answered" },
+        { "name": "Messages",       "source": "messages", "max_lines": 5,  "rule": "who + gist + how long they waited; a DM waiting over a day is a P1" },
+        { "name": "Projects",       "source": "projects", "max_lines": 3,  "rule": "what actually moved, named by project; commits by others are not your progress" },
+        { "name": "Cases",          "source": "cases",    "max_lines": 2,  "rule": "a movement needing action, or a deadline inside 7 days, with the number and date as printed" },
+        { "name": "Tasks due",      "source": "tasks",    "max_lines": 4,  "rule": "omit the section when the source is quiet or unavailable" }
+      ],
+      "priority_rule": "max 3 items, each P1/P2/P3, imperative verb, one line, ≤20 words: what to do today and why. Rank by consequence — a live human waiting on a reply, or a deadline today, outranks content engagement."
+    },
+    "weekly": {
+      "window_hours": 168,
+      "word_ceiling": 470,
+      "priority_max": 5,
+      "schedule": "0 8 * * 1",
+      "title": "WEEKLY brief",
+      "sections": [
+        { "name": "Calendar",       "source": "calendar", "max_lines": 10, "rule": "bullets with day, time, title; collapse recurring series into one line" },
+        { "name": "Needs a reply",  "source": "mail",     "max_lines": 6,  "rule": "sender — subject; name the ones that aged" },
+        { "name": "Messages",       "source": "messages", "max_lines": 5,  "rule": "who is still owed an answer, how long they have waited, groups with real conversation, one line on volume" },
+        { "name": "Projects",       "source": "projects", "max_lines": 4,  "rule": "what moved in the window by whom, then the single most stalled project with its next restart action" },
+        { "name": "Cases",          "source": "cases",    "max_lines": 3,  "rule": "movements that need action, dates ahead, one line on what stayed quiet" },
+        { "name": "Tasks due",      "source": "tasks",    "max_lines": 5,  "rule": "omit when quiet" }
+      ],
+      "priority_rule": "max 5 items, P1..P5, imperative verb, one line, ≤20 words: what to do this week and why. A person waiting on a reply or a dated commitment outranks low-stakes engagement."
+    },
+    "monthly": {
+      "window_hours": 720,
+      "word_ceiling": 440,
+      "priority_max": 6,
+      "schedule": "0 8 1 * *",
+      "title": "MONTHLY brief",
+      "sections": [
+        { "name": "Month at a glance", "source": null,       "max_lines": 6, "rule": "week by week, one bullet per week" },
+        { "name": "Mail worth answering", "source": "mail",  "max_lines": 5, "rule": "sender — subject, oldest unanswered first" },
+        { "name": "Messages scorecard", "source": "messages","max_lines": 6, "rule": "volume for the month, threads still owed an answer, groups active versus parked, anything quiet over two weeks while still owing" },
+        { "name": "Cases",             "source": "cases",    "max_lines": 4, "rule": "which moved, which stalled and since when, dates ahead, any deadline that passed without a filing" },
+        { "name": "Projects",          "source": "projects", "max_lines": 5, "rule": "per active project: did it move and by whom; idle ones with since when; uncommitted work older than the window" },
+        { "name": "Tasks",             "source": "tasks",    "max_lines": 6, "rule": "omit when quiet" }
+      ],
+      "priority_rule": "max 6 items, P1..P6, imperative verb, one line, ≤20 words: what to do this month and why. Dated commitments and people waiting first, then network maintenance, then visibility work."
+    }
+  }
+}

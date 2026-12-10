@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# bc-brief.sh — assemble one brief: identity + standing context + section spec + source blocks.
+#
+#   bc-brief.sh daily                    # full prompt on stdout (paste into any harness)
+#   bc-brief.sh weekly --blocks-only     # just the `## Source` blocks (cron script mode)
+#   bc-brief.sh monthly --out /tmp/m.txt # write the prompt to a file
+#
+# The brief is written by a model, but nothing about *what* it may say is left to the model:
+# the sections, their line caps and the word ceiling all come from config/cadence.json.
+set -uo pipefail
+
+BRIEF="${1:?usage: bc-brief.sh <daily|weekly|monthly> [--blocks-only] [--out FILE] [--home DIR]}"
+shift || true
+HOME_DIR="${BC_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+MODE="prompt"; OUT=""; SOURCES=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --blocks-only) MODE="blocks" ;;
+    --out) OUT="$2"; shift ;;
+    --home) HOME_DIR="$2"; shift ;;
+    --sources) SOURCES="--sources $2"; shift ;;
+    *) echo "bc-brief: unknown flag $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+read -r HOURS CEILING TITLE < <(python3 - "$HOME_DIR" "$BRIEF" <<'PY'
+import json, os, sys
+home, brief = sys.argv[1], sys.argv[2]
+cfg = json.load(open(os.path.join(home, "config", "cadence.json"), encoding="utf-8"))
+b = cfg["briefs"].get(brief)
+if not b:
+    sys.exit("bc-brief: unknown brief %r (have: %s)" % (brief, ", ".join(cfg["briefs"])))
+print(b["window_hours"], b["word_ceiling"], b["title"].replace(" ", "_"))
+PY
+) || exit 2
+
+BLOCKS="$(bash "$HOME_DIR/bin/bc-collect.sh" "$HOURS" --home "$HOME_DIR" $SOURCES)"
+mkdir -p "$HOME_DIR/state" && : > "$HOME_DIR/state/last-$BRIEF.stamp" 2>/dev/null || true
+
+if [[ "$MODE" == "blocks" ]]; then
+  printf '%s\n' "$BLOCKS"
+  exit 0
+fi
+
+emit() {
+python3 - "$HOME_DIR" "$BRIEF" "$HOURS" <<'PY'
+import json, os, sys
+home, brief, hours = sys.argv[1], sys.argv[2], sys.argv[3]
+cfg = json.load(open(os.path.join(home, "config", "cadence.json"), encoding="utf-8"))
+b = cfg["briefs"][brief]
+
+def note(name, fallback):
+    """A note is injected verbatim, minus comment lines: template guidance is for humans."""
+    path = os.path.join(home, "notes", name)
+    try:
+        raw = open(path, encoding="utf-8").read()
+    except OSError:
+        return None
+    lines = [ln.rstrip() for ln in raw.splitlines()
+             if ln.strip() and not ln.lstrip().startswith("#")]
+    return "\n".join(lines) if lines else None
+
+print("Write the user's %s for the last %s hours." % (b["title"].replace("_", " ").lower(), hours))
+print()
+print("HARD RULES")
+print("- READ-ONLY. Send nothing, post nothing, change no file. You are writing one document.")
+print("- Word ceiling: under %d words. Count before you finish; going over is a failed run." % b["word_ceiling"])
+print("- Use only the source blocks at the end of this prompt. Never invent a sender, date, number or event.")
+print("- A block that says `unavailable:` or `quiet:` is reported as a gap in one short clause, never filled in.")
+print("- Markdown, no preamble, no sign-off. English.")
+print()
+sc = note("standing-context.md", None)
+if sc:
+    print("STANDING CONTEXT (facts that decide what is even possible — do not contradict them)")
+    print(sc)
+    print()
+dec = note("decisions.md", None)
+if dec:
+    print("STANDING DECISIONS (settled: an item listed here is not a candidate for a priority action)")
+    print(dec)
+    print()
+pri = note("priorities.md", None)
+if pri:
+    print("PRIORITIES (rank candidates against these, do not restate them)")
+    print(pri)
+    print()
+print("SECTIONS — exactly these, in this order, nothing else")
+for sec in b["sections"]:
+    src = "no block; derive from the others" if not sec.get("source") else "from the %s block" % sec["source"]
+    print("- **%s** (max %d lines, %s) — %s" % (sec["name"], sec["max_lines"], src, sec["rule"]))
+print()
+print("**Priority actions** — " + b["priority_rule"])
+PY
+}
+
+{
+  emit
+  echo
+  echo "SOURCE BLOCKS (window ${HOURS}h)"
+  echo
+  printf '%s\n' "$BLOCKS"
+} > "${OUT:-/dev/stdout}"
+
+[[ -n "$OUT" ]] && echo "wrote $OUT ($(wc -w < "$OUT" | tr -d ' ') words of prompt)"
+exit 0
