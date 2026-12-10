@@ -24,7 +24,10 @@ bash bin/bc-schedule.sh --remove
 bash bin/bc-schedule.sh --apply --only weekly --model <cheap-model>   # staged cutover
 ```
 
-`--only` installs a subset of the briefs (the refresh and watch jobs always come with them), which
+`--apply` is idempotent: a job whose name already exists is skipped, not duplicated (`--remove`
+rebuilds). A script-only job cannot deliver to the Inbox — Hermes writes no run session to file it
+under — so the watch job posts to the WhatsApp target when one is configured, and stays `local`
+otherwise. (the refresh and watch jobs always come with them), which
 is what a migration needs: run one brief beside the system it replaces before retiring anything.
 `--model` pins a cheap model on the refresh job, which is the only part of the pipeline that spends
 tokens on a timer.

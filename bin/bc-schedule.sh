@@ -31,8 +31,35 @@ done
 command -v hermes >/dev/null || { echo "bc-schedule: hermes CLI not found — install it, or use bin/bc-brief.sh from any other harness" >&2; exit 1; }
 mkdir -p "$SCRIPTS" || exit 1
 
+# Read the list into a variable first: with `set -o pipefail`, `grep -q` exits on the first match
+# and the writer's SIGPIPE turns the pipeline into a failure — the check would never pass.
+have_job() {
+  local listing
+  listing="$(hermes cron list 2>/dev/null)"
+  grep -q "Name:      $1$" <<<"$listing"
+}
+
+# The job's --name argument, whatever else is on the command line.
+job_name_of() {
+  local prev=""
+  for tok in "$@"; do
+    [[ "$prev" == "--name" ]] && { printf '%s' "$tok"; return 0; }
+    prev="$tok"
+  done
+}
+
 run() {
-  if [[ "$MODE" == "apply" ]]; then "$@"; else
+  if [[ "$MODE" == "apply" ]]; then
+    # Creating the same job twice is how a cutover grows duplicates: check the name first.
+    if [[ "${1:-}" == "hermes" && "${3:-}" == "create" ]]; then
+      local name; name="$(job_name_of "$@")"
+      if [[ -n "$name" ]] && have_job "$name"; then
+        printf 'skip: %s already exists (run --remove first to rebuild it)\n' "$name"
+        return 0
+      fi
+    fi
+    "$@"
+  else
     printf 'would run:'
     for a in "$@"; do printf ' %q' "$a"; done
     printf '\n'
@@ -99,8 +126,15 @@ exec bash "$HOME_DIR/bin/bc-watch.sh"
 EOF
 chmod +x "$SCRIPTS/briefcrew-watch.sh"
 fi
+# A script-only job cannot deliver to the Inbox (no run session exists to file it under), and the
+# old factory's --no-agent jobs deliver to a platform target instead. Watch sends text only when
+# something is wrong, so point it at the WhatsApp target when there is one, else stay local.
+WATCH_DELIVER="local"
+case "$DELIVER" in
+  *whatsapp:*) WATCH_DELIVER="whatsapp:${DELIVER##*whatsapp:}" ;;
+esac
 run hermes cron create "0 * * * *" "" \
-    --name "briefcrew-watch" --script "briefcrew-watch.sh" --no-agent --deliver "$DELIVER"
+    --name "briefcrew-watch" --script "briefcrew-watch.sh" --no-agent --deliver "$WATCH_DELIVER"
 
 echo
 if [[ "$MODE" == "apply" ]]; then
