@@ -118,13 +118,20 @@ def normalise_mail(payload, drop_notifications=True):
 def normalise_calendar(payload, noise=NOISE_CALENDARS):
     rows, dropped = [], 0
     events = payload
+    calendar_default = ""
     if isinstance(payload, dict):
         data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
-        events = data.get("events") or data.get("summary_view") or []
+        events = data.get("events") or data.get("summary_view") or data.get("items") or []
+        calendar_default = data.get("summary") or data.get("calendar") or ""
+        if isinstance(events, dict):
+            events = events.get("items") or events.get("events") or []
     for ev in events or []:
         if not isinstance(ev, dict):
             continue
-        calendar = ev.get("calendar") or ev.get("calendarId") or ""
+        if str(ev.get("status") or "").lower() == "cancelled":
+            dropped += 1
+            continue
+        calendar = ev.get("calendar") or ev.get("calendarId") or calendar_default
         if any(n.lower() in str(calendar).lower() for n in noise):
             dropped += 1
             continue

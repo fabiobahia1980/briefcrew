@@ -109,7 +109,10 @@ done < <(jobs)
 
 # Mail and calendar come from hosted connectors, which only an agent turn can call. The refresh
 # job moves raw payloads into the cache; bin/bc-connector-cache.py validates and normalises them.
-REFRESH_PROMPT="Refresh the briefcrew mail and calendar cache. Follow $HOME_DIR/skills/refresh-connectors/SKILL.md exactly: check \`python3 $HOME_DIR/bin/bc-connector-cache.py status\` first, call the connectors only for the sources that are STALE or NEVER, pass each raw JSON result to \`bc-connector-cache.py write --source <mail|calendar> --from <file>\` unmodified, then re-run status and report one line per source with its age and record count. If a source is already fresh, do not call its connector at all."
+# Two thresholds, deliberately different:
+#   refresh at 6h — two ticks of this 3h job, so the cache never drifts near the reader's limit
+#   reader refuses at 14h — the hard failure the brief must never paper over
+REFRESH_PROMPT="Refresh the briefcrew mail and calendar cache. Follow $HOME_DIR/skills/refresh-connectors/SKILL.md exactly: run \`python3 $HOME_DIR/bin/bc-connector-cache.py status --max-age-hours 6\` first and refresh every source it reports as STALE or NEVER (6h is this job's rule, not the brief's 14h limit); call nothing for a source under 6h. Pass each raw JSON result to \`bc-connector-cache.py write --source <mail|calendar> --from <file>\` unmodified, then re-run status (default limit) and report one line per source with its age and record count."
 if [[ -n "$MODEL" ]]; then
   run hermes cron create "0 */3 * * *" "$REFRESH_PROMPT" \
       --name "briefcrew-refresh" --workdir "$HOME_DIR" --deliver local --model "$MODEL"

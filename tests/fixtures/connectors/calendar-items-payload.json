@@ -1,0 +1,31 @@
+{
+  "successful": true,
+  "data": {
+    "summary": "fabiobahia1980@gmail.com",
+    "timeZone": "America/Sao_Paulo",
+    "items": [
+      {
+        "id": "e1_20261211T210000Z",
+        "status": "confirmed",
+        "summary": "GEFC",
+        "start": {"dateTime": "2026-12-11T18:00:00-03:00", "timeZone": "America/Sao_Paulo"},
+        "end": {"dateTime": "2026-12-11T19:00:00-03:00", "timeZone": "America/Sao_Paulo"},
+        "location": "https://meet.google.com/dzh-wtjv-xkr"
+      },
+      {
+        "id": "e2_20261211",
+        "status": "confirmed",
+        "summary": "Aniversário de Ricardo Chaves",
+        "start": {"date": "2026-12-11"},
+        "end": {"date": "2026-12-12"}
+      },
+      {
+        "id": "e3_20261212",
+        "status": "cancelled",
+        "summary": "Reunião cancelada",
+        "start": {"dateTime": "2026-12-12T10:00:00-03:00", "timeZone": "America/Sao_Paulo"},
+        "end": {"dateTime": "2026-12-12T11:00:00-03:00", "timeZone": "America/Sao_Paulo"}
+      }
+    ]
+  }
+}

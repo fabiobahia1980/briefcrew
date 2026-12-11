@@ -22,9 +22,14 @@ must not be the thing deciding what a record says.
 
 ## Procedure
 
-1. **Check first.** `python3 bin/bc-connector-cache.py status`
-   - `ok` and fresh → nothing to do, stop.
+1. **Check first, against this job's own limit.** `python3 bin/bc-connector-cache.py status --max-age-hours 6`
+   - under 6h → nothing to do, stop (the job runs every 3h, so two ticks of tolerance).
    - `STALE` / `NEVER` → refresh that source only.
+
+   Two thresholds exist on purpose: this job refreshes at **6h**, the brief refuses to read at
+   **14h**. A single shared number is how a cache drifts: at 13.9h it looks "fresh" to the job and
+   the next run is three hours too late — the brief then reports the source as unavailable. If you
+   ever change one number, change the job's rule first.
 2. **Mail.**
    ```
    connectors__gmail__FETCH_EMAILS
@@ -36,10 +41,12 @@ must not be the thing deciding what a record says.
    not a bug to fix later.
 3. **Calendar.**
    ```
-   connectors__googlecalendar__EVENTS_LIST_ALL_CALENDARS
-     time_min=<now - 1d, RFC3339 with offset>, time_max=<now + 8d, RFC3339 with offset>
-     calendar_ids=["primary"], response_detail="minimal"
+   connectors__googlecalendar__EVENTS_LIST       # not EVENTS_LIST_ALL_CALENDARS — no such action
+     calendarId="primary", timeMin=<now - 1d, RFC3339 with offset>,
+     timeMax=<now + 8d, RFC3339 with offset>, singleEvents=true, maxResults=250
    ```
+   It returns Google's raw shape: `data.items[]` with `start.dateTime` / `start.date`. The writer
+   accepts `items` as well as the older `summary_view`; cancelled events are dropped there.
 4. **Write, unmodified.** Save the raw tool result JSON to a file and hand it to the writer:
    ```bash
    python3 bin/bc-connector-cache.py write --source mail --from /tmp/mail.json
