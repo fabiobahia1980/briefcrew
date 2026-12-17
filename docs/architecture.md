@@ -77,7 +77,8 @@ optimism, and it costs no tokens to run on a schedule where nothing changed.
   `LOADERS`, add a fixture and two tests (in-window, unavailable). A loader without the
   unavailable path is not done.
 - **New brief** (e.g. quarterly): add an entry to `config/cadence.json` with its window, ceiling
-  and sections; add `.agents/skills/quarterly-brief/SKILL.md` for editorial rules only; re-run
+  and sections in `config/cadence.local.json`; the job's script assembles the prompt, so no tracked
+file needs editing and no skill file is consulted at run time
   `bin/bc-schedule.sh --apply`. No engine change.
 - **Different scheduler**: ignore `bc-schedule.sh` entirely and call
   `bin/bc-brief.sh <name> --blocks-only` from any timer, then feed the blocks plus the spec to

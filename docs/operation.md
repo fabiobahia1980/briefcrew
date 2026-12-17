@@ -1,5 +1,13 @@
 # Operation
 
+## What a job consumes
+
+Each brief job's script runs `bin/bc-brief.sh <brief>`, so the job's prompt is the *assembled*
+spec: hard rules, standing context, the merged section list (including `config/cadence.local.json`),
+the priority rule, the word ceiling, and the source blocks. The job prompt itself carries no content
+rules — one source of truth, or a brief starts following the generic sections and ignoring the
+operator's overlay.
+
 ## Install
 
 ```bash
