@@ -37,10 +37,14 @@ for b in data.get("blocks", []):
 '
 fi
 
-# 3. a brief that stopped landing is a silent failure of the whole point
-python3 - "$HOME_DIR" <<'PY' || true
+# 3. a brief that stopped landing is a silent failure of the whole point —
+#    but a brief with no scheduled job is not "stopped", it is "not installed yet".
+#    Alerting on it turns the watchdog into the noise it exists to prevent.
+INSTALLED="$(hermes cron list 2>/dev/null | grep -oE 'briefcrew-(daily|weekly|monthly)' | sort -u || true)"
+python3 - "$HOME_DIR" "$INSTALLED" <<'PY' || true
 import json, os, sys, time
 home = sys.argv[1]
+installed = {line.strip() for line in (sys.argv[2] if len(sys.argv) > 2 else "").splitlines() if line.strip()}
 cadence_path = os.path.join(home, "config", "cadence.json")
 try:
     briefs = json.load(open(cadence_path, encoding="utf-8"))["briefs"]
@@ -48,10 +52,12 @@ except Exception:
     sys.exit(0)
 budget = {"daily": 26, "weekly": 192, "monthly": 800}  # hours before a missing brief is an alert
 for name in briefs:
+    if installed and ("briefcrew-%s" % name) not in installed:
+        continue                      # not part of this cutover (yet)
     stamp = os.path.join(home, "state", "last-%s.stamp" % name)
     limit = budget.get(name, 48)
     if not os.path.exists(stamp):
-        print("briefcrew: %s has never run — no state/last-%s.stamp" % (name, name))
+        print("briefcrew: %s is scheduled but has never run — no state/last-%s.stamp" % (name, name))
         continue
     age = (time.time() - os.path.getmtime(stamp)) / 3600
     if age > limit:

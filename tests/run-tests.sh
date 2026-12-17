@@ -91,12 +91,31 @@ echo "== mail/calendar cache (hosted connectors are agent-only)"
 CACHE_HOME="$(mktemp -d)"
 mkdir -p "$CACHE_HOME/state"
 CC="python3 bin/bc-connector-cache.py"
+# The committed fixtures carry fixed dates; shift them to "recently" so the window checks do not
+# rot as the calendar moves on (the day the suite turns a month old, every window test would fail).
+python3 - "$CACHE_HOME" <<'PY'
+import json, os, sys
+from datetime import datetime, timedelta, timezone
+home = sys.argv[1]
+now = datetime.now(timezone.utc)
+mail = json.load(open("tests/fixtures/connectors/mail-payload.json"))
+for i, msg in enumerate(mail["data"]["messages"]):
+    if msg.get("messageTimestamp"):
+        msg["messageTimestamp"] = (now - timedelta(hours=2 + i)).isoformat().replace("+00:00", "Z")
+json.dump(mail, open(os.path.join(home, "mail.json"), "w"))
+cal = json.load(open("tests/fixtures/connectors/calendar-payload.json"))
+for i, ev in enumerate(cal["data"]["summary_view"]):
+    if ev.get("start") and len(str(ev["start"])) > 10:
+        ev["start"] = (now + timedelta(hours=6 + i)).astimezone().isoformat()
+json.dump(cal, open(os.path.join(home, "cal.json"), "w"))
+PY
+MAIL_FIX="$CACHE_HOME/mail.json"; CAL_FIX="$CACHE_HOME/cal.json"
 export BC_HOME="$CACHE_HOME"
-check "write normalises a gmail payload"          '$CC write --source mail --from tests/fixtures/connectors/mail-payload.json | grep -q "wrote 2 record"'
-check "a notification sender is dropped"          '$CC write --source mail --from tests/fixtures/connectors/mail-payload.json | grep -q "dropped 3"'
+check "write normalises a gmail payload"          '$CC write --source mail --from "$MAIL_FIX" | grep -q "wrote 2 record"'
+check "a notification sender is dropped"          '$CC write --source mail --from "$MAIL_FIX" | grep -q "dropped 3"'
 check "read returns JSONL inside the window"      '$CC read --source mail --hours 24 | head -1 | python3 -c "import json,sys; r=json.load(sys.stdin); assert r[\"kind\"]==\"mail\" and \"Agensi\" in r[\"title\"]"'
-check "write normalises a calendar payload"       '$CC write --source calendar --from tests/fixtures/connectors/calendar-payload.json | grep -q "wrote 2 record"'
-check "a noise calendar is dropped"               '$CC write --source calendar --from tests/fixtures/connectors/calendar-payload.json | grep -q "dropped 2"'
+check "write normalises a calendar payload"       '$CC write --source calendar --from "$CAL_FIX" | grep -q "wrote 2 record"'
+check "a noise calendar is dropped"               '$CC write --source calendar --from "$CAL_FIX" | grep -q "dropped 2"'
 check "write normalises a google items payload"   'CAL="$CACHE_HOME/state/connectors/calendar.jsonl"; out=$($CC write --source calendar --from tests/fixtures/connectors/calendar-items-payload.json); grep -q "wrote 2 record" <<<"$out" && grep -q "\"body\": \"all-day\"" "$CAL"'
 check "a cancelled event is dropped"              'CAL="$CACHE_HOME/state/connectors/calendar.jsonl"; out=$($CC write --source calendar --from tests/fixtures/connectors/calendar-items-payload.json); grep -q "dropped 1" <<<"$out" && ! grep -q "cancelada" "$CAL"'
 check "the calendar name comes from the payload"  'CAL="$CACHE_HOME/state/connectors/calendar.jsonl"; $CC write --source calendar --from tests/fixtures/connectors/calendar-items-payload.json >/dev/null && grep -q "\"calendar\": \"fabiobahia1980@gmail.com\"" "$CAL"'
@@ -129,6 +148,28 @@ check "an overlaid sections list replaces the default" 'grep -q "\*\*Today\*\*" 
 check "the merged view is served to callers"      'python3 bin/bc-collect.py cadence --home "$TMPH" --brief daily | grep -q "\"word_ceiling\": 111"'
 check "a broken overlay does not break the brief" 'printf "{bad" > "$TMPH/config/cadence.local.json"; bash bin/bc-brief.sh daily --home "$TMPH" --sources "$TMPH/sources.json" >/dev/null 2>&1'
 rm -rf "$TMPH"
+
+echo "== watch alerts only on briefs that are actually scheduled"
+WHOME="$(mktemp -d)"
+mkdir -p "$WHOME/config" "$WHOME/state" "$WHOME/fakebin"
+cp config/cadence.json "$WHOME/config/cadence.json"
+printf '{"sources":[{"id":"tasks","label":"Tasks","type":"files","path":"%s/state/tasks","glob":"*.md"}]}' "$WHOME" > "$WHOME/config/sources.json"
+mkdir -p "$WHOME/state/tasks"
+python3 - "$WHOME" <<'PY'
+import os, sys, time
+stamp = os.path.join(sys.argv[1], "state", "last-daily.stamp")
+open(stamp, "w").close()
+old = time.time() - 149 * 3600          # the state that spammed 19 alerts
+os.utime(stamp, (old, old))
+PY
+printf '#!/bin/sh\nprintf "Name:      briefcrew-weekly\\n"\n' > "$WHOME/fakebin/hermes"
+chmod +x "$WHOME/fakebin/hermes"
+check "a stale stamp for an uninstalled brief stays quiet" \
+  'out=$(BC_HOME="$WHOME" PATH="$WHOME/fakebin:$PATH" bash bin/bc-watch.sh 2>&1); ! grep -q "daily last ran" <<<"$out"'
+printf '#!/bin/sh\nprintf "Name:      briefcrew-weekly\\nName:      briefcrew-daily\\n"\n' > "$WHOME/fakebin/hermes"
+check "the same stale stamp alerts once the brief is scheduled" \
+  'out=$(BC_HOME="$WHOME" PATH="$WHOME/fakebin:$PATH" bash bin/bc-watch.sh 2>&1); grep -q "daily last ran" <<<"$out"'
+rm -rf "$WHOME"
 
 echo "== cadence sanity"
 python3 - <<'PY' && ok "cadence windows/ceilings are ordered daily<weekly<monthly" || bad "cadence ordering"
